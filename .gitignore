@@ -4,3 +4,6 @@ dist/
 design-*.png
 qa.cjs
 test-results/
+
+!public/blog/
+!public/blog/**
