@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {defaults,validate,geometry,position,outputNames,parseSettings,checkFiles,LIMITS} from '../src/core.js';
+test('contain preserves proportions within boundaries',()=>{assert.deepEqual(geometry(800,400,{...defaults(),width:300,height:300}),{width:300,height:150,x:0,y:0,drawWidth:300,drawHeight:150});});
+test('contain never enlarges when disabled',()=>{assert.equal(geometry(80,40,defaults()).width,80);assert.equal(geometry(80,40,{...defaults(),upscale:true}).width,1200);});
+test('cover crops the centre',()=>{const g=geometry(800,400,{...defaults(),width:200,height:200,mode:'cover'});assert.deepEqual(g,{width:200,height:200,x:-100,y:0,drawWidth:400,drawHeight:200});});
+test('cover reduces target to prevent enlargement',()=>{const g=geometry(80,40,{...defaults(),width:300,height:300,mode:'cover'});assert.equal(g.width,40);assert.equal(g.height,40);assert.equal(g.drawWidth,80);});
+test('exact explicit distortion and enlargement control',()=>{const s={...defaults(),mode:'exact',width:200,height:200};assert.equal(geometry(80,40,s).height,40);assert.equal(geometry(80,40,{...s,upscale:true}).height,200);});
+test('invalid settings block output',()=>{for(const patch of [{width:0},{height:4097},{width:1.5},{text:'a\nb'},{format:'svg'},{opacity:-1},{quality:101},{prefix:''},{upscale:'false'}])assert(validate({...defaults(),...patch}).length);});
+test('names safe unique preserve unicode',()=>{const names=outputNames(2,{...defaults(),prefix:'../Фото / тест',start:9});assert.deepEqual(names,['Фото-тест-009.jpg','Фото-тест-010.jpg']);});
+test('settings roundtrip and version rejection',()=>{const s={...defaults(),text:'Магазин'};assert.deepEqual(parseSettings(JSON.stringify({version:1,settings:s})),s);assert.throws(()=>parseSettings('{"version":2}'));assert.throws(()=>parseSettings(JSON.stringify({version:1,settings:{...s,width:'12'}})));});
+test('batch and per-file constraints',()=>{const f={type:'image/png',size:100,name:'a.png'};assert.doesNotThrow(()=>checkFiles([f]));assert.throws(()=>checkFiles(Array(51).fill(f)));assert.throws(()=>checkFiles([{...f,size:LIMITS.file+1}]));assert.throws(()=>checkFiles([{...f,type:'image/svg+xml'}]));assert.throws(()=>checkFiles(Array(11).fill({...f,size:LIMITS.file})));});
+test('watermark anchor boxes stay within margin',()=>{assert.deepEqual(position(800,400,120,60,'br',12),{x:668,y:328});assert.deepEqual(position(800,400,120,60,'center',12),{x:340,y:170});});
